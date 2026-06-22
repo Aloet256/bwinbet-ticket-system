@@ -1,0 +1,14 @@
+# Database administration files must never be published by GitHub Pages.
+*.sql
+
+# Local secrets and environment files.
+.env
+.env.*
+
+# Local tooling and generated files.
+.agents/
+.codex/
+*.log
+*-preview.png
+desktop.ini
+Thumbs.db
