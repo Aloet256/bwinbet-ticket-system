@@ -13,6 +13,7 @@ A responsive support operations dashboard that saves tickets directly to Supabas
 - Permanent department sequences such as `OP-01`, `OP-02`, and `IT-01`
 - Password-protected deletion with a separate deleted-ticket audit archive
 - Automatic permanent cleanup of deleted tickets after a 24-hour recovery window
+- Password-protected immediate clearing of the deleted-ticket archive
 - Password-protected ticket closing with mandatory resolution details and an automatic `closed_at` timestamp
 
 ## Supabase setup

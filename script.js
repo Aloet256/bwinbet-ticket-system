@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const deletedSearchInput = document.getElementById('deleted-search');
     const deletedTableBody = document.getElementById('deleted-table-body');
     const deletedTableState = document.getElementById('deleted-table-state');
+    const clearDeletedBtn = document.getElementById('clear-deleted-btn');
     const storageStatus = document.getElementById('storage-status');
     const toast = document.getElementById('toast');
     const toastMessage = document.getElementById('toast-message');
@@ -301,6 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function setTableLoading() {
+        clearDeletedBtn.disabled = true;
         tableState.hidden = false;
         deletedTableState.hidden = false;
         recentEmpty.hidden = false;
@@ -418,6 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : '<strong>No deleted tickets</strong><span>Tickets removed from the active database will be stored here.</span>';
         }
         document.getElementById('deleted-record-count').textContent = `${filtered.length} archived ticket${filtered.length === 1 ? '' : 's'}`;
+        clearDeletedBtn.disabled = !archiveReady || deletedTickets.length === 0;
 
         filtered.forEach(ticket => {
             const row = document.createElement('tr');
@@ -670,11 +673,82 @@ document.addEventListener('DOMContentLoaded', () => {
             ? '<i data-lucide="eye"></i>' : '<i data-lucide="eye-off"></i>';
         if (window.lucide) window.lucide.createIcons();
     });
+
+    const clearDeletedModal = document.getElementById('clear-deleted-modal');
+    const clearDeletedPassword = document.getElementById('clear-deleted-password');
+    const clearDeletedError = document.getElementById('clear-deleted-error');
+    const confirmClearDeletedBtn = document.getElementById('confirm-clear-deleted');
+
+    function openClearDeletedDialog() {
+        if (!deletedTickets.length || !archiveReady) return;
+        const count = deletedTickets.length;
+        document.getElementById('clear-deleted-count').textContent = `${count} deleted ticket${count === 1 ? '' : 's'}`;
+        clearDeletedPassword.value = '';
+        clearDeletedError.textContent = '';
+        clearDeletedModal.classList.add('show');
+        clearDeletedModal.setAttribute('aria-hidden', 'false');
+        window.setTimeout(() => clearDeletedPassword.focus(), 100);
+    }
+
+    function closeClearDeletedDialog() {
+        clearDeletedModal.classList.remove('show');
+        clearDeletedModal.setAttribute('aria-hidden', 'true');
+        clearDeletedPassword.value = '';
+        clearDeletedError.textContent = '';
+    }
+
+    async function clearDeletedTicketsNow() {
+        if (confirmClearDeletedBtn.disabled) return;
+        if (!clearDeletedPassword.value) {
+            clearDeletedError.textContent = 'Enter the deletion password to continue.';
+            clearDeletedPassword.focus();
+            return;
+        }
+        if (!requireConfiguration()) return;
+
+        confirmClearDeletedBtn.disabled = true;
+        confirmClearDeletedBtn.innerHTML = '<span class="button-spinner"></span>Clearing...';
+        clearDeletedError.textContent = '';
+        const { data, error } = await db.rpc('clear_deleted_tickets_with_password', {
+            p_password: clearDeletedPassword.value
+        });
+        confirmClearDeletedBtn.disabled = false;
+        confirmClearDeletedBtn.innerHTML = '<i data-lucide="trash-2"></i>Clear permanently';
+        if (window.lucide) window.lucide.createIcons();
+
+        if (error) {
+            console.error('Protected archive clearing error:', error);
+            clearDeletedError.textContent = error.message.includes('Invalid deletion password')
+                ? 'Incorrect password. The archive was not cleared.'
+                : error.message.includes('Could not find the function')
+                    ? 'Clear now is not installed in Supabase. Run supabase-password-actions-fix.sql.'
+                    : `Archive clearing failed: ${error.message}`;
+            if (error.message.includes('Invalid deletion password')) clearDeletedPassword.select();
+            return;
+        }
+
+        const clearedCount = Number(data) || 0;
+        closeClearDeletedDialog();
+        await loadTickets();
+        showToast(`${clearedCount} deleted ticket${clearedCount === 1 ? '' : 's'} permanently cleared.`);
+    }
+
+    clearDeletedBtn.addEventListener('click', openClearDeletedDialog);
+    document.getElementById('cancel-clear-deleted').addEventListener('click', closeClearDeletedDialog);
+    confirmClearDeletedBtn.addEventListener('click', clearDeletedTicketsNow);
+    clearDeletedPassword.addEventListener('keydown', event => { if (event.key === 'Enter') clearDeletedTicketsNow(); });
+    document.getElementById('toggle-clear-deleted-password').addEventListener('click', event => {
+        clearDeletedPassword.type = clearDeletedPassword.type === 'password' ? 'text' : 'password';
+        event.currentTarget.innerHTML = clearDeletedPassword.type === 'password'
+            ? '<i data-lucide="eye"></i>' : '<i data-lucide="eye-off"></i>';
+        if (window.lucide) window.lucide.createIcons();
+    });
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
         if (breakdownModal.classList.contains('show')) closeDepartmentBreakdown();
         else if (closeStatusModal.classList.contains('show')) closeCloseStatusDialog();
         else if (deleteModal.classList.contains('show')) closeDeleteDialog();
+        else if (clearDeletedModal.classList.contains('show')) closeClearDeletedDialog();
         else closeTicketDrawer();
     });
 
